@@ -1,0 +1,1 @@
+# copilot-kubernetes-dotnet-workshop-basico
