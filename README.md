@@ -1,4 +1,4 @@
-# ☸️ Workshop: .NET en Kubernetes con GitHub Copilot 
+# ☸️ Workshop: .NET en Kubernetes con GitHub Copilot
 
 ## De localhost a Kubernetes con asistencia de IA
 
@@ -44,6 +44,22 @@ Aprenderás a:
 ### Escenario: Contoso Gobierno 🏛️
 
 **Contoso Gobierno** necesita modernizar un portal web de trámites ciudadanos. El equipo decidió migrar a contenedores y Kubernetes para ganar escalabilidad y portabilidad. Tu misión es preparar la aplicación para ese viaje.
+
+### El Viaje: De localhost a la Nube
+
+Este es el camino que recorrerás durante el workshop, cada fase construye sobre la anterior:
+
+```mermaid
+graph LR
+    A["🖥️ <b>localhost</b><br/>dotnet run<br/>Ejercicio 1"] --> B["🐳 <b>Docker</b><br/>Contenedor local<br/>Ejercicio 2"]
+    B --> C["☸️ <b>Minikube</b><br/>K8s local<br/>Ejercicio 3"]
+    C --> D["☁️ <b>AKS</b><br/>Azure producción<br/>Bonus"]
+
+    style A fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#000
+    style B fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#000
+    style C fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#000
+    style D fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000
+```
 
 ### Estándares del Proyecto
 
@@ -154,6 +170,33 @@ Cualquier archivo de documentación en tu proyecto actúa como **conocimiento qu
 | **Instructions** | `.github/copilot-instructions.md` | Automáticamente siempre | "Código en inglés, docs en español" |
 | **Agents** | `.github/agents/kubernetes-expert.md` | Cuando lo invocas con `@` | `@kubernetes-expert` crea un Service YAML |
 | **Skills/Docs** | `doc/spec.md` | Con `@workspace` | "La app usa datos en memoria" |
+
+```mermaid
+graph TB
+    subgraph "Tu Proyecto"
+        I["📄 .github/copilot-instructions.md<br/><i>Reglas globales</i>"]
+        A["🤖 .github/agents/kubernetes-expert.md<br/><i>Agente especializado</i>"]
+        S["📋 doc/spec.md<br/><i>Contexto del proyecto</i>"]
+        C["💻 src/ , k8s/ , Dockerfile<br/><i>Tu código</i>"]
+    end
+
+    subgraph "GitHub Copilot"
+        CP["🧠 Copilot Chat"]
+    end
+
+    I -- "se aplica<br/>siempre" --> CP
+    A -- "cuando invocas<br/>@kubernetes-expert" --> CP
+    S -- "cuando usas<br/>@workspace" --> CP
+    C -- "contexto<br/>automático" --> CP
+    CP --> R["✨ Código, YAML,<br/>explicaciones<br/>con contexto"]
+
+    style I fill:#e8f5e9,stroke:#2e7d32,color:#000
+    style A fill:#e3f2fd,stroke:#1565c0,color:#000
+    style S fill:#fff3e0,stroke:#e65100,color:#000
+    style C fill:#f5f5f5,stroke:#616161,color:#000
+    style CP fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px,color:#000
+    style R fill:#fce4ec,stroke:#c62828,color:#000
+```
 
 ### Comandos Especiales
 
@@ -392,6 +435,31 @@ dotnet test
 - ✅ Invocar al agente `@kubernetes-expert` por primera vez
 - ✅ Inspeccionar logs y consumo de recursos del contenedor
 
+### Arquitectura del Contenedor
+
+El Dockerfile usa un **multi-stage build**, un patrón que separa la compilación del runtime para producir imágenes pequeñas y seguras:
+
+```mermaid
+graph TB
+    subgraph "Stage 1: Build"
+        SDK["📦 mcr.microsoft.com/dotnet/sdk:8.0<br/><i>~900 MB</i>"]
+        SDK --> RESTORE["dotnet restore"]
+        RESTORE --> BUILD["dotnet publish"]
+    end
+
+    subgraph "Stage 2: Runtime"
+        RT["📦 mcr.microsoft.com/dotnet/aspnet:8.0<br/><i>~220 MB</i>"]
+        BUILD -- "copia solo<br/>los binarios" --> RT
+        RT --> APP["🏛️ Contoso Gobierno<br/>Puerto 8080<br/>Usuario no-root"]
+    end
+
+    style SDK fill:#fff3e0,stroke:#e65100,color:#000
+    style RT fill:#e8f5e9,stroke:#2e7d32,color:#000
+    style APP fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#000
+```
+
+El SDK se usa para compilar pero no se incluye en la imagen final. El resultado es una imagen liviana con solo el runtime necesario.
+
 ### Paso 2.1: Crear el Dockerfile con el agente de Kubernetes
 
 > 💡 **Primera vez usando el agente:** Ahora invocamos a `@kubernetes-expert`, el agente especializado que vive en `.github/agents/kubernetes-expert.md`. Tiene conocimiento específico sobre mejores prácticas de Docker para .NET y Kubernetes.
@@ -519,6 +587,39 @@ docker stop contoso-web && docker rm contoso-web
 - ✅ Desplegar la aplicación en Minikube
 - ✅ Exponer el servicio y verificar que funciona
 - ✅ Experimentar con escalamiento
+
+### Arquitectura en Kubernetes
+
+Así se ve la aplicación desplegada en Minikube. Los tres recursos YAML que crearás con `@kubernetes-expert` trabajan juntos:
+
+```mermaid
+graph TB
+    U["🌐 Navegador<br/>http://localhost:xxxxx"] --> SVC
+
+    subgraph "Minikube Cluster"
+        subgraph "Namespace: contoso-gobierno"
+            SVC["⚡ Service<br/><i>NodePort</i><br/>Puerto 80 → 8080"]
+            
+            SVC --> P1["🟢 Pod 1<br/>contoso-gobierno<br/>/health ✓<br/>/ready ✓"]
+            SVC --> P2["🟢 Pod 2<br/>contoso-gobierno<br/>/health ✓<br/>/ready ✓"]
+
+            DEP["📋 Deployment<br/><i>replicas: 2</i><br/><i>liveness + readiness probes</i>"] -.-> P1
+            DEP -.-> P2
+
+            CM["🗂️ ConfigMap<br/><i>variables de entorno</i>"] -.-> P1
+            CM -.-> P2
+        end
+    end
+
+    style U fill:#f5f5f5,stroke:#616161,color:#000
+    style SVC fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#000
+    style P1 fill:#e8f5e9,stroke:#2e7d32,color:#000
+    style P2 fill:#e8f5e9,stroke:#2e7d32,color:#000
+    style DEP fill:#f3e5f5,stroke:#7b1fa2,color:#000
+    style CM fill:#fff3e0,stroke:#e65100,color:#000
+```
+
+El **Deployment** define cuántas réplicas quieres y cómo verificar la salud de cada pod. El **Service** balancea el tráfico entre los pods. El **ConfigMap** inyecta configuración sin tocar la imagen.
 
 ### Paso 3.1: Iniciar Minikube y preparar la imagen
 
@@ -721,6 +822,44 @@ Actualiza el Deployment para montar estas variables como environment variables d
 
 > 📝 **Esta sección es documentación de referencia.** No forma parte de las 2 horas del workshop. Está diseñada para que la uses después, cuando tengas acceso a un clúster AKS existente.
 
+### Arquitectura de Producción en AKS
+
+Al migrar de Minikube a AKS, la arquitectura agrega el Azure Container Registry como fuente de imágenes y un LoadBalancer para exponer la app a internet:
+
+```mermaid
+graph TB
+    GH["🐙 GitHub<br/>Push a main"] --> GA["⚙️ GitHub Actions<br/>Build + Push"]
+    GA --> ACR["📦 Azure Container<br/>Registry (ACR)"]
+
+    U["🌐 Internet<br/>IP pública"] --> LB
+
+    subgraph "Azure Kubernetes Service"
+        LB["⚡ LoadBalancer<br/>Service"]
+        
+        LB --> P1["🟢 Pod 1"]
+        LB --> P2["🟢 Pod 2"]
+        LB --> P3["🟢 Pod 3"]
+
+        ACR -.-> P1
+        ACR -.-> P2
+        ACR -.-> P3
+
+        DEP["📋 Deployment<br/><i>replicas: 3</i><br/><i>autoscaling habilitado</i>"] -.-> P1
+        DEP -.-> P2
+        DEP -.-> P3
+    end
+
+    style GH fill:#f5f5f5,stroke:#616161,color:#000
+    style GA fill:#fff3e0,stroke:#e65100,color:#000
+    style ACR fill:#e3f2fd,stroke:#1565c0,color:#000
+    style LB fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#000
+    style U fill:#fce4ec,stroke:#c62828,color:#000
+    style DEP fill:#f3e5f5,stroke:#7b1fa2,color:#000
+    style P1 fill:#e8f5e9,stroke:#2e7d32,color:#000
+    style P2 fill:#e8f5e9,stroke:#2e7d32,color:#000
+    style P3 fill:#e8f5e9,stroke:#2e7d32,color:#000
+```
+
 ### Pre-requisitos para AKS
 
 - Azure CLI instalado y autenticado (`az login`)
@@ -908,6 +1047,8 @@ Simplicidad. El foco del workshop es el flujo de containerización y Kubernetes,
 ---
 
 ## 👥 Créditos
+
+**Autor:** Armando Blanco
 
 **Workshop desarrollado para:** Demostración de GitHub Copilot + .NET + Kubernetes
 
