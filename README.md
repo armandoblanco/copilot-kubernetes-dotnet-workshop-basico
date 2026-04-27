@@ -273,7 +273,7 @@ code --version            # VS Code
 
 ```bash
 # Clonar el repositorio (este paso sí es manual)
-git clone <URL-del-repo>
+git clone https://github.com/armandoblanco/copilot-kubernetes-dotnet-workshop-basico.git workshop-k8s
 cd workshop-copilot-k8s
 ```
 
